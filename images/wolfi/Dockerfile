@@ -71,8 +71,6 @@ RUN --mount=type=cache,target=${APK_CACHE_DIR},sharing=locked \
         openssh-client \
         # getconf; Dev Containers' server requirements check fails without it.
         posix-libc-utils \
-        # Exposes zellij web (localhost-only) on all interfaces; see pitchfork config.
-        socat \
         # Time zone data, so TZ works instead of silently falling back to UTC.
         tzdata \
     && :
@@ -119,7 +117,6 @@ ENV \
 RUN : \
     && mkdir -p "/home/${DEVENV_USERNAME}/.vscode" \
     && mkdir -p "/home/${DEVENV_USERNAME}/.vscode-server" \
-    && mkdir -p "/home/${DEVENV_USERNAME}/.local/share/zellij" \
     && mkdir -p "/home/${DEVENV_USERNAME}/.local/share/mise" \
     && mkdir -p "/home/${DEVENV_USERNAME}/.local/state/mise" \
     && mkdir -p "/home/${DEVENV_USERNAME}/.local/state/rex" \
@@ -128,7 +125,6 @@ RUN : \
     && mkdir -p "/home/${DEVENV_USERNAME}/.local/share/opencode" \
     && mkdir -p "/home/${DEVENV_USERNAME}/.config/mise/conf.d" \
     && mkdir -p "/home/${DEVENV_USERNAME}/.config/opencode" \
-    && mkdir -p "/home/${DEVENV_USERNAME}/.config/zellij" \
     && :
 
 # Dev Containers settings baked into the image, so any project can use just
@@ -151,7 +147,6 @@ LABEL devcontainer.metadata='[{ \
     "customizations": {"vscode": {"extensions": ["hverlin.mise-vscode"]}}, \
     "portsAttributes": { \
         "1337": {"label": "VS Code (browser)", "onAutoForward": "notify"}, \
-        "8082": {"label": "zellij web", "onAutoForward": "notify"}, \
         "7297": {"label": "Rex server", "onAutoForward": "notify"}, \
         "10000-65535": {"onAutoForward": "ignore"} \
     }, \
@@ -163,15 +158,13 @@ LABEL devcontainer.metadata='[{ \
         {"type": "volume", "source": "devcon-claude", "target": "'"${DEVCON_HOME}"'/.claude"}, \
         {"type": "volume", "source": "devcon-opencode", "target": "'"${DEVCON_HOME}"'/.local/share/opencode"}, \
         {"type": "volume", "source": "devcon-opencode-config", "target": "'"${DEVCON_HOME}"'/.config/opencode"}, \
-        {"type": "volume", "source": "devcon-zellij", "target": "'"${DEVCON_HOME}"'/.local/share/zellij"}, \
-        {"type": "volume", "source": "devcon-zellij-config", "target": "'"${DEVCON_HOME}"'/.config/zellij"}, \
         {"type": "volume", "source": "devcon-vscode", "target": "'"${DEVCON_HOME}"'/.vscode"}, \
         {"type": "volume", "source": "devcon-vscode-server", "target": "'"${DEVCON_HOME}"'/.vscode-server"}, \
-        "source=${localEnv:HOME}/.config/mise/conf.d,target='"${DEVCON_HOME}"'/.config/mise/conf.d,type=bind,readonly" \
+        "source=${localEnv:HOME}/.config/mise/conf.d/tools.toml,target='"${DEVCON_HOME}"'/.config/mise/conf.d/tools.toml,type=bind,readonly" \
     ] \
 }]'
 
-EXPOSE 1337 7297 8082
+EXPOSE 1337 7297
 
 # `--single-child`: signal only the command, which stops pitchfork's daemons in order.
 ENTRYPOINT ["dumb-init", "--single-child", "--"]

@@ -23,7 +23,6 @@ subuids
 Tailscale
 tmux
 TODOs
-ttyd
 (?i)untracked
 userland
 Wolfi

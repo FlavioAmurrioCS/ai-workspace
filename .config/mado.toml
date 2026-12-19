@@ -1,8 +1,0 @@
-#:schema https://raw.githubusercontent.com/akiomik/mado/refs/heads/main/pkg/json-schema/mado.json
-
-[lint]
-# Third-party repos (git submodules).
-exclude = ["external/**"]
-
-[lint.md013]
-tables = false

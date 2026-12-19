@@ -53,23 +53,27 @@ services:
       context: images/wolfi
     restart: unless-stopped
     # environment:
-    #   DEVCON_SERVICES: "vscode zellij rex"
+    #   DEVCON_SERVICES: "vscode rex"
     ports:
       - 127.0.0.1:1337:1337
       - 127.0.0.1:7297:7297
-      - 127.0.0.1:8082:8082
     # Same volumes as the image's devcontainer.metadata label
     # (images/wolfi/Dockerfile), plus devcon-rex and vscode.
     volumes:
       - devcon-vscode:/home/devuser/.vscode
       - devcon-vscode-server:/home/devuser/.vscode-server
-      - devcon-zellij:/home/devuser/.local/share/zellij
-      - devcon-zellij-config:/home/devuser/.config/zellij
       - devcon-mise:/home/devuser/.local/share/mise
       - devcon-mise-state:/home/devuser/.local/state/mise
       - devcon-mise-config:/home/devuser/.config/mise
-      # Host-wide mise config shared with every machine (see images/wolfi/README.md).
-      - ~/.config/mise/conf.d:/home/devuser/.config/mise/conf.d:ro
+      # The host's shared tool list (see images/wolfi/README.md). A file mount,
+      # because the other files in conf.d are for the host only. Long form, so
+      # Docker reports a missing file instead of creating a directory.
+      - type: bind
+        source: ~/.config/mise/conf.d/tools.toml
+        target: /home/devuser/.config/mise/conf.d/tools.toml
+        read_only: true
+        bind:
+          create_host_path: false
       - devcon-dev:/home/devuser/dev
       - devcon-claude:/home/devuser/.claude
       - devcon-opencode:/home/devuser/.local/share/opencode
@@ -86,8 +90,6 @@ services:
 volumes:
   devcon-vscode: { name: devcon-vscode }
   devcon-vscode-server: { name: devcon-vscode-server }
-  devcon-zellij: { name: devcon-zellij }
-  devcon-zellij-config: { name: devcon-zellij-config }
   devcon-mise: { name: devcon-mise }
   devcon-mise-state: { name: devcon-mise-state }
   devcon-mise-config: { name: devcon-mise-config }

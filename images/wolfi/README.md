@@ -1,8 +1,8 @@
 # Wolfi dev container
 
-A long-running dev container on `chainguard/wolfi-base`: one container, many
-projects under `~/dev`, AI tools (Claude Code, opencode) in sessions you can
-come back to, and optional browser access (VS Code, zellij).
+A long-running dev container on `chainguard/wolfi-base`. It keeps many
+projects under `~/dev` and runs AI tools (Claude Code, opencode) in
+sessions you can come back to. Browser VS Code and Rex are optional services.
 
 Design notes and open TODOs: [`docs/wolfi-notes.md`](../../docs/wolfi-notes.md).
 
@@ -25,21 +25,9 @@ needs network and takes a little longer. Later starts are instant.
 |---|---|
 | Desktop VS Code | **Dev Containers - Attach to Running Container…** → `devcon`, then open a folder under `~/dev` |
 | Terminal | `docker compose exec wolfi bash -l` |
-| Long sessions | inside the container: `zellij attach -c main` (creates `main` if missing). Detach with `Ctrl-o d`. Sessions survive disconnects until the container stops |
+| Long sessions | open them in Rex (next row). Programs keep running when you disconnect, until the container stops |
 | Browser VS Code | <http://127.0.0.1:1337> (needs the `vscode` service) |
-| Browser terminal | <http://127.0.0.1:8082> (needs the `zellij` service) |
 | Rex | **Add Remote Host…** → `http://127.0.0.1:7297`, or `rex -S http://127.0.0.1:7297 ls` (needs the `rex` service) |
-
-**zellij web login:** create a token once and keep it. It's stored in the
-`devcon-zellij` volume.
-
-```sh
-docker compose exec wolfi zellij web --create-token   # shown only once
-docker compose exec wolfi zellij web --list-tokens
-docker compose exec wolfi zellij web --revoke-token token_1
-```
-
-(`--token-name` can't be combined with `--create-token` in zellij 0.45.1.)
 
 ## Using the image in other projects (Dev Containers)
 
@@ -57,14 +45,14 @@ mise VS Code extension. Any project can use it with just:
 
 - Each project gets **its own container** (project folder mounted at
   `/workspaces/<project>`), but all of them share the volumes: tools, logins,
-  `~/dev`, zellij tokens. Running processes (zellij/Claude sessions) are per
+  `~/dev`. Running processes (such as Claude sessions) are per
   container.
 - Closing the VS Code window stops that project's container (default
   `shutdownAction`). The compose container keeps running.
 - No ports are published. VS Code forwards them when needed. Add
   `"containerEnv": {"DEVCON_SERVICES": "..."}` to start services there.
 - VS Code skips auto-forwarding ports 10000 and up (its own server processes
-  use random high ports) and labels 1337, 7297 and 8082. To forward high
+  use random high ports) and labels 1337 and 7297. To forward high
   ports in a project, set `"portsAttributes": {"10000-65535":
   {"onAutoForward": "notify"}}` in its `devcontainer.json`.
 - Build the image first (`docker compose build wolfi`); Dev Containers doesn't
@@ -75,13 +63,12 @@ mise VS Code extension. Any project can use it with just:
 
 ## Services
 
-Services are pitchfork **groups** (`files/etc/pitchfork/config.toml`). Nothing
-starts unless asked:
+Services are pitchfork **groups** (`files/etc/pitchfork/config.toml`). You
+start the ones you need:
 
 | Group | What | Port |
 |---|---|---|
 | `vscode` | `code serve-web` (vscode-cli installed on first start) | 1337 |
-| `zellij` | `zellij web` on 127.0.0.1:8083 + `socat` proxy | 8082 |
 | `rex` | `rex server run` ([Rex](https://www.superlogical.com/rex/docs) terminal server) | 7297 |
 
 ```sh
@@ -91,7 +78,6 @@ starts unless asked:
 
 # Any time, inside the container:
 pitchfork start --group vscode
-pitchfork start --group zellij
 pitchfork start --group rex
 pitchfork stop vscode
 pitchfork list
@@ -101,9 +87,6 @@ pitchfork logs vscode
 The browser VS Code downloads its ~640 MB server into `~/.vscode` on the first
 page load (HTTP 202 until ready). The `devcon-vscode` volume keeps it.
 
-The `zellij` group needs `zellij` in your mise config (see below); without it
-the daemon shows `errored  exit code 127`.
-
 ## Tools (mise)
 
 Config layers, lowest to highest precedence:
@@ -111,15 +94,15 @@ Config layers, lowest to highest precedence:
 | File in container | Source | For |
 |---|---|---|
 | `/etc/mise/config.toml` | `files/etc/mise/config.toml`, copied into the image | tools the image needs (pitchfork), installed system-wide in `/usr/local/share/mise` at build time |
-| `~/.config/mise/conf.d/*.toml` | **host** `~/.config/mise/conf.d/`, read-only bind mount (compose and the image label) | tools/settings for **every machine**: also read by mise on the host. Currently `devcon.toml`: claude, opencode, zellij |
-| `~/.config/mise/config.toml` | `devcon-mise-config` volume | container-only additions (`mise use -g`) |
+| `~/.config/mise/conf.d/tools.toml` | **host** `~/.config/mise/conf.d/tools.toml`, read-only bind mount (`devcon.py` mounts a copy) | tools/settings for **every machine**: also read by mise on the host |
+| `~/.config/mise/config.toml` | `devcon-mise-config` volume | container-only additions (`mise use -g`), such as claude and opencode |
 
-The host's own `~/.config/mise/config.toml` stays host-only (not mounted).
+The host's own `~/.config/mise/config.toml` and the other files in its `conf.d`
+stay host-only (not mounted).
 
-- **Add a tool for every machine:** add it to a file in the host's
-  `~/.config/mise/conf.d/` and restart the container (only tools with builds
-  for both macOS and Linux; files must be real files, not symlinks pointing
-  outside `conf.d`).
+- **Add a tool for every machine:** add it to the host's
+  `~/.config/mise/conf.d/tools.toml` and restart the container (only tools with
+  builds for both macOS and Linux). The file can be a symlink.
 - **Add a tool in containers only:** `mise use -g <tool>` in any container
   (shared through the `devcon-mise-config` volume). Always use `-g`: plain
   `mise use` writes `./mise.toml` in the current directory (and fails in
@@ -135,8 +118,9 @@ The host's own `~/.config/mise/config.toml` stays host-only (not mounted).
   start, ~1 s).
 - **Project `mise.toml` files** need `mise trust` once; trust records persist
   in the `devcon-mise-state` volume.
-- **Company config** (at work): put it in the host's `~/.config/mise/conf.d/`
-  (a file like `company.toml`). Host and containers both pick it up. This
+- **Company config** (at work): use a separate file in the host's
+  `~/.config/mise/conf.d/`, such as `company.toml`. It needs its own mount next
+  to the `tools.toml` one in compose, the image label and `devcon.py`. This
   applies at runtime only. If the *build* also has to go through Artifactory,
   pass it to the `mise install` step as a BuildKit secret.
 
@@ -151,12 +135,10 @@ The host's own `~/.config/mise/config.toml` stays host-only (not mounted).
 | `~/.local/share/opencode` | `devcon-opencode` volume | opencode login (`auth.json`), sessions DB |
 | `~/.vscode` | `devcon-vscode` volume | browser VS Code server (~640 MB re-download) |
 | `~/.vscode-server` | `devcon-vscode-server` volume | desktop VS Code (Dev Containers) server and extensions |
-| `~/.local/share/zellij` | `devcon-zellij` volume | zellij web tokens |
 | `~/.local/state/rex` | `devcon-rex` volume (compose and `devcon.py` only) | Rex sessions and history |
 | `~/.config/mise` | `devcon-mise-config` volume | container-only tool additions |
-| `~/.config/mise/conf.d` | host `~/.config/mise/conf.d` (read-only bind) | nothing: it lives on the host. **Must exist on the host**, or Dev Containers can't start the container |
+| `~/.config/mise/conf.d/tools.toml` | host `~/.config/mise/conf.d/tools.toml` (read-only bind) | nothing: it lives on the host. **Must exist on the host**, or Dev Containers can't start the container |
 | `~/.config/opencode` | `devcon-opencode-config` volume | opencode config, plugins |
-| `~/.config/zellij` | `devcon-zellij-config` volume | zellij config (empty is fine; add `config.kdl` to customize) |
 
 All volumes have fixed `devcon-*` names (`name:` in `docker-compose.yaml`), so
 the compose container and every Dev Containers project share them.
@@ -171,21 +153,23 @@ docker volume rm devcon-mise        # or devcon-vscode, devcon-claude, ...
 docker compose up -d wolfi
 ```
 
-`docker compose down -v` deletes **all** of them, including `~/dev`, for every
-project that shares them.
+`docker compose down -v` deletes **all** of them, including `~/dev`. Other
+projects that use the image lose them too.
 
 ## AI tools
 
-Installed via your mise config (`claude = "latest"`, `opencode = "latest"`).
+Installed via the container's own mise config, in the `devcon-mise-config`
+volume. On a fresh volume, add them once:
 
 ```sh
+docker compose exec wolfi mise use -g claude@latest opencode@latest
 docker compose exec -it wolfi claude          # then /login
 docker compose exec -it wolfi opencode auth login
 ```
 
 - `CLAUDE_CONFIG_DIR=~/.claude` keeps `.claude.json` inside the volume.
 - `DISABLE_AUTOUPDATER=1`: mise manages Claude Code's version.
-- Run long sessions inside `zellij attach -c main` so they survive disconnects.
+- Run long sessions in Rex so they survive disconnects.
 
 ## Customizing the image
 
@@ -207,8 +191,6 @@ docker compose exec -it wolfi opencode auth login
   port 1337 gets an editor and a shell as devuser).
 - The Rex server runs with `--allow-anonymous`: anyone who reaches port 7297
   gets a shell as devuser.
-- zellij web refuses plain HTTP on anything but localhost; the socat proxy works
-  around that *inside* the container only.
 - Before running this on a shared or remote host, see "Remote access" in the
   notes.
 
@@ -219,8 +201,7 @@ docker compose exec -it wolfi opencode auth login
 | `mise ERROR Permission denied ... /etc/.mise.toml...` | `mise use` without `-g` in a read-only dir; use `mise use -g` |
 | Dev Containers: `getconf: not found` | fixed by `posix-libc-utils`; rebuild the image |
 | Browser VS Code returns 202 | server still downloading on first use; wait ~20 s |
-| `global/zellij errored exit code 127` | `zellij` missing from the mise config (host `~/.config/mise/conf.d/devcon.toml`) |
-| Dev Containers: the source path of a bind mount doesn't exist | create it on the host: `mkdir -p ~/.config/mise/conf.d` |
+| Dev Containers: the source path of a bind mount doesn't exist | create `~/.config/mise/conf.d/tools.toml` on the host (it can be empty) |
 | A tool is installed but `command not found` | it's not in any mise config (as happens after `mise use` without `-g`); `mise use -g <tool>` |
 | First start slow / fails offline | boot `mise install` is downloading new tools; needs network once |
 | `docker stop` takes ~3 s | stop arrived while a service was still starting; it waits for a clean shutdown |

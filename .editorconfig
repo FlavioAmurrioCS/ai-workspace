@@ -1,3 +1,21 @@
+# shfmt reads these settings only when no formatting flags are passed, so
+# `shfmt -i 2 ...` ignores this file. Editors that support EditorConfig
+# (nvim, VS Code, JetBrains) read it too, so it sets only shell files.
+# Matches `shfmt --indent=4 --case-indent`.
+
+root = true
+
+[*.{sh,bash,zsh}]
+indent_style = space
+indent_size = 4
+switch_case_indent = true
+
+# shfmt's own extension: shell scripts without an extension, by shebang or name.
+[[shell]]
+indent_style = space
+indent_size = 4
+switch_case_indent = true
+
 # shfmt reads its ignore rules from EditorConfig.
 # Third-party repos (git submodules).
 [external/**]

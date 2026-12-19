@@ -13,15 +13,16 @@ work. BusyBox tools differ from GNU (`adduser`, `pgrep` without `-c`, no
 image (copied from a `downloader` stage). `~/.local/share/mise` is the
 `devcon-mise` volume, and `devcon-start` runs `mise install` at every boot. That
 makes a rebuilt image with newer pins self-heal against an older volume
-(tested: bumping zellij installed the new version at boot), while tools you
+(tested: bumping a tool installed the new version at boot), while tools you
 add yourself survive container recreation.
 
 **mise config layers.** `/etc/mise/config.toml` (image), the host's
-`~/.config/mise/conf.d/` (read-only bind, shared with the host's own mise,
-for tools that work everywhere, company settings included), and
+`~/.config/mise/conf.d/tools.toml` (read-only bind, shared with the host's own
+mise, for tools that work everywhere), and
 `~/.config/mise/config.toml` (container-only, the `devcon-mise-config`
-volume). Mount directories, not files: mise saves by write-temp-then-rename,
-which fails on a bind-mounted file.
+volume). Mount a directory for any config mise writes: it saves by
+write-temp-then-rename, which fails on a bind-mounted file. A file
+mount works for `tools.toml` because the container only reads it.
 
 **Image tools vs. user tools.** Only pitchfork is preinstalled (the supervisor
 must exist), and it's installed *system-wide* (`mise install --system` as
@@ -29,10 +30,7 @@ root, into `/usr/local/share/mise`, shims on `PATH` after the user's). The
 user's mise sees it as `(system)` and doesn't reinstall it, so PID 1 doesn't
 depend on the `devcon-mise` volume, and the volume only holds my tools.
 vscode-cli is pinned in the `vscode` daemon's `run` line via `mise exec`
-(only that daemon uses it). zellij is listed in my mise config because
-I also run it in terminals, and zellij client and server must be the same
-version: one install guarantees that. This also keeps the image neutral if I
-switch to tmux.
+(only that daemon uses it).
 
 **Services are opt-in pitchfork groups.** Idle cost of everything was ~74 MB
 and 0.5% CPU, so this is about choice and open ports, not resources.
@@ -77,12 +75,16 @@ then recreates the container again (`--dry-run` showed `Recreate`). The
 `devcontainer up` CLI on an already-running container left it in place.
 For the compose container, use Attach to Running Container.
 
-**Host `~/.config/mise/conf.d` is the shared tool list.** Both the host's mise
-and every container read it. The host's `config.toml` stays host-only. It's a
-bind mount in the image label via `${localEnv:HOME}` (expanded by Dev
-Containers), so the directory must exist on every host. Symlinks inside it
-must not point outside it (they'd dangle in the container). It also covers the
-company-config case (drop the file in `conf.d`).
+**Host `~/.config/mise/conf.d/tools.toml` is the shared tool list.** Both the
+host's mise and every container read it. The host's `config.toml` and the other
+`conf.d` files (bootstrap, dotfiles) stay host-only. Only
+that file is mounted. On my Mac everything in `conf.d` is a symlink into
+`~/.dotfiles`. With the directory mounted, the links dangled in the container
+and mise skipped them without an error. Docker follows the symlink when it
+mounts the file itself. The image label uses
+`${localEnv:HOME}` (expanded by Dev Containers), so the file must exist on
+every host. Apple `container` can't mount single files, so `devcon.py` copies
+it to `~/.cache/devcon/mise-conf.d/` on each start and mounts that directory.
 
 **Repo `config/` is no longer mounted.** It was copied once into the
 `devcon-*-config` volumes and is kept only as a reference/seed.
@@ -94,18 +96,14 @@ directory is missing, Docker creates it owned by root.
 **No `VOLUME` in the Dockerfile.** It creates anonymous volumes per container
 (nothing shared, and they pile up). Named volumes and ports live in compose.
 
-**zellij needs `~/.config/zellij` to exist** (an empty directory is enough).
-Without it, `zellij web` starts but never serves. The image pre-creates it
-(and the `devcon-zellij-config` volume inherits it).
-
 **Rex state can't be shared.** Rex tells machines apart by `/etc/machine-id`,
 which the image doesn't have. A second server on the same volume fails with
 `server endpoint is already in use`. `devcon-rex` is mounted by compose and
 `devcon.py` but left out of the image label. Sessions come back after the
 container is recreated (tested, also after `docker kill`).
 
-**zellij behind socat.** zellij web only serves plain HTTP on 127.0.0.1;
-socat forwards 0.0.0.0:8082 → 127.0.0.1:8083 inside the container.
+**Rex replaced zellij.** Rex keeps sessions across container restarts and
+serves its own port, so the image no longer needs socat.
 
 **Container services use pitchfork directly, not `mise daemons`.** `mise
 daemons` (experimental) only reads project configs (a global config errors
@@ -134,7 +132,7 @@ and shares the same pitchfork.
 - Tools run bare (`tool .`) walk into the `external/` submodules. pre-commit
   is unaffected (it passes only tracked files). Each tool's config excludes
   `external/`, except zizmor.
-- shuck 0.2.3 only takes file excludes on the command line, and silently
+- shuck 0.2.13 only takes file excludes on the command line, and silently
   ignores unknown config keys. `.config/shuck.toml` uses
   `per-file-ignores = { "external/**" = ["ALL"] }` instead: shuck still reads
   those files but doesn't report anything.
@@ -149,19 +147,14 @@ and shares the same pitchfork.
 
 - [ ] **Remote access** when the container runs on another host. Preferred:
       SSH to the host + VS Code Remote-SSH + Attach to Running Container; or
-      `code tunnel` (check work policy) or Tailscale (`tailscale serve` also
-      gives zellij its TLS). sshd in the container only if host SSH isn't
+      `code tunnel` (check work policy) or Tailscale (Rex has it
+      built in). sshd in the container only if host SSH isn't
       available. Before exposing anything: replace
       `--without-connection-token` with `--connection-token`.
 - [ ] **Docker inside the container.** A: host socket + docker CLI (simple,
       containers visible on the host). B: rootless Docker-in-Docker (needs
       `--privileged` or relaxed seccomp/AppArmor, `/dev/fuse`, newuidmap,
       subuids). Decide whether it must work at work without Docker Desktop.
-- [ ] **zellij vs tmux.** Switch = replace `zellij` with `tmux` in the
-      host's `~/.config/mise/conf.d/devcon.toml`, drop `zellij` from
-      `DEVCON_SERVICES`. tmux has no browser client (ttyd could add one).
-- [ ] **Retry limit** for the zellij daemons (`retry = true` retries forever
-      when zellij isn't installed, and the proxy runs alone).
 - [ ] **apk cache mount**: verify it's actually used (apk only caches when
       `/etc/apk/cache` exists); otherwise symlink it or use `--no-cache`.
 - [ ] **mise lockfile** + `mise install --locked` for checksummed,

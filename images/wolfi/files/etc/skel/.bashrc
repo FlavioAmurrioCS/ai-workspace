@@ -15,7 +15,7 @@ __ps1_git() {
             "#"*) ;;
             *) dirty=$' \001\e[1;93m\002✗' && break ;;
         esac
-    done < <(git --no-optional-locks status --porcelain=v2 --branch --ignore-submodules=dirty 2> /dev/null)
+    done < <(git --no-optional-locks status --porcelain=v2 --branch --ignore-submodules=dirty 2>/dev/null)
     [ -n "${branch}" ] || return 0
     [ "${branch}" = "(detached)" ] && branch=${oid:0:7}
     printf '\001\e[1;96m\002[\001\e[1;91m\002%s%s\001\e[1;96m\002]' "${branch}" "${dirty}"

@@ -13,7 +13,7 @@ fi
 
 SUDO_GROUP="sudo"
 
-if command -v apt-get > /dev/null 2>&1; then
+if command -v apt-get >/dev/null 2>&1; then
     : &&
         apt-get update &&
         apt-get -y --no-install-recommends install \
@@ -21,34 +21,31 @@ if command -v apt-get > /dev/null 2>&1; then
             curl \
             git \
             procps \
-            socat \
             sudo \
             tmux &&
         rm -rf /var/lib/apt/lists/* &&
         : || exit 1
 
-elif command -v dnf > /dev/null 2>&1; then
+elif command -v dnf >/dev/null 2>&1; then
     SUDO_GROUP="wheel"
     dnf install -y \
         ca-certificates \
         git \
         procps-ng \
         shadow-utils \
-        socat \
         sudo \
         tar \
         tmux &&
         dnf clean all &&
         : || exit 1
 
-elif command -v yum > /dev/null 2>&1; then
+elif command -v yum >/dev/null 2>&1; then
     SUDO_GROUP="wheel"
     yum install -y \
         ca-certificates \
         git \
         procps-ng \
         shadow-utils \
-        socat \
         sudo \
         tar \
         tmux &&
@@ -75,9 +72,9 @@ DEVENV_USERNAME="${3}"
 
 : &&
     groupadd --force --gid "${DEVENV_GROUP_ID}" domain_users &&
-    if getent passwd "${DEVENV_USERNAME}" > /dev/null 2>&1; then
+    if getent passwd "${DEVENV_USERNAME}" >/dev/null 2>&1; then
         usermod -u "${DEVENV_USER_ID}" -g "${DEVENV_GROUP_ID}" "${DEVENV_USERNAME}"
-    elif id -u "${DEVENV_USER_ID}" > /dev/null 2>&1; then
+    elif id -u "${DEVENV_USER_ID}" >/dev/null 2>&1; then
         useradd -m -s /bin/bash -d /home/"${DEVENV_USERNAME}" -g "${DEVENV_GROUP_ID}" "${DEVENV_USERNAME}"
     else
         useradd -m -s /bin/bash -d /home/"${DEVENV_USERNAME}" -u "${DEVENV_USER_ID}" -g "${DEVENV_GROUP_ID}" "${DEVENV_USERNAME}"

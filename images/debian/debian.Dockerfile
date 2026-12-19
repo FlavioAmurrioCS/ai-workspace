@@ -70,11 +70,9 @@ COPY --from=downloader "/home/${DEVENV_USERNAME}/.local/bin/mise" "/home/${DEVEN
 # hadolint ignore=SC2016
 RUN : \
     && printf -- 'eval "$(mise activate bash --shims)"\neval "$(mise activate bash)"' >> ~/.bashrc \
-    && mise install --system pitchfork zellij \
-    && mise use --global pitchfork zellij \
+    && mise install --system pitchfork \
+    && mise use --global pitchfork \
     && mise reshim \
-    && mkdir -p ~/.config/zellij \
-    && mise exec -- zellij setup --dump-config > ~/.config/zellij/config.kdl \
     && :
 
 COPY --chown=${DEVENV_USERNAME} pitchfork.toml "/etc/pitchfork/config.toml"

@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in this repository: what it builds,
-how the pieces fit together, and the house rules for changes.
+Instructions for AI coding agents working in this repository. They cover the
+architecture and the house rules for changes.
 
 ## What this repo is
 
 A personal development-container setup. The main product is the Wolfi image in
 `images/wolfi/`: a long-running container with mise-managed tools, optional
-browser services (VS Code, zellij) and shared volumes, usable from compose or
+services (VS Code, Rex) and shared volumes, usable from compose or
 from Dev Containers in any project. User-facing docs are in
 `images/wolfi/README.md`. Design decisions, gotchas and open TODOs are in
 `docs/wolfi-notes.md`. Read both before changing the image.
@@ -52,8 +52,9 @@ These pieces depend on each other across files:
 
 - **Tools come from three mise layers.** `/etc/mise/config.toml`
   (`files/etc/mise/config.toml`) holds image tools, installed system-wide at
-  build time (only pitchfork). The host's `~/.config/mise/conf.d/` is
-  bind-mounted read-only and shared with the host's own mise.
+  build time (only pitchfork). The host's
+  `~/.config/mise/conf.d/tools.toml` is mounted read-only and shared with the
+  host's own mise (`devcon.py` mounts a copy).
   `~/.config/mise/config.toml` is a volume for container-only additions.
 - **Startup** is `dumb-init --single-child -- devcon-start`
   (`files/usr/local/bin/devcon-start`). It runs `mise install`, starts the
@@ -61,7 +62,7 @@ These pieces depend on each other across files:
   in `$DEVCON_SERVICES`. Keep its signal handling intact: `docker stop` must
   exit 0 even mid-startup.
 - **Services** are pitchfork groups in `files/etc/pitchfork/config.toml`
-  (`vscode`, `zellij`, `rex`). They start only when listed in
+  (`vscode`, `rex`). They start only when listed in
   `$DEVCON_SERVICES` or started by hand (`pitchfork start --group vscode`).
 - **Volumes are defined twice and must stay in sync:** the
   `devcontainer.metadata` label in `images/wolfi/Dockerfile` (used by Dev
@@ -74,22 +75,24 @@ These pieces depend on each other across files:
 
 ## Conventions
 
-- **Config files go in `.config/`.** If a tool doesn't look there, keep the
-  real file in `.config/` and symlink it from the root (`.vale.ini`,
-  `.mado.toml`, `.hadolint.yaml`, `.shuck.toml`). Exceptions that stay real
-  root files: `.oxfmtrc.jsonc` and `.oxlintrc.jsonc` (oxc tools don't follow
-  symlinks), plus `pyproject.toml`, `.pre-commit-config.yaml`,
+- **Config files go in `.config/`**, with a root symlink for tools that only
+  look there (`.hadolint.yaml`, `.shellcheckrc`, `.shuck.toml`). Exceptions
+  that stay real root files: `pyproject.toml`, `.pre-commit-config.yaml`,
   `.editorconfig`, `.python-version`, `docker-compose.yaml`, `.gitignore`,
   `.gitmodules`.
+- **Linter rules come from the dotfiles repo** (`~/.dotfiles/.config/`). Copy
+  changes from there, and add the `external/` exclude to each copy.
+- **Run `mise lock` after changing a tool version.** It updates
+  `.config/mise.lock`, `.config/mise/mise.lock` and `.config/mise/locks/`.
 - **Every linter config excludes `external/`.** pre-commit only passes tracked
   files, but running a tool by hand (`ruff check`, `rumdl check .`) walks the
   submodules. Check the bare run when adding a tool. Don't use a `.ignore` or
   `.git/info/exclude` entry for this: search tools would skip the reference
   docs too.
 - **Each `apk add` package has a comment** above it with the reason.
-- **Prose must pass Vale**, including the ai-tells style: no semicolons, no
-  Latin abbreviations or formal transitions (write "such as"), and Markdown
-  lines up to 80 characters.
+- **Prose must pass Vale**, including the ai-tells style. Avoid semicolons,
+  Latin abbreviations (write "such as") and formal transitions. Keep Markdown
+  lines within 80 characters.
   Add real technical terms to the project vocabulary instead of rewording.
 - **Commit messages** get checked by the `vale-commit-msg` hook (ai-tells
   commit rules). Don't add `Co-Authored-By` or other attribution trailers.

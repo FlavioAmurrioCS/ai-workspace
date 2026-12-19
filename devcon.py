@@ -9,6 +9,7 @@
 # flake8: noqa: S603,S606
 import json
 import os
+import shutil
 import subprocess
 import webbrowser
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ from rich import print_json
 PROJECT_ROOT = os.path.dirname(__file__)
 WOLFI_DIR = os.path.join(PROJECT_ROOT, "images", "wolfi")
 USER_HOME = os.path.expanduser("~")
+MISE_TOOLS_FILE = os.path.join(USER_HOME, ".config", "mise", "conf.d", "tools.toml")
+MISE_CONF_STAGING_DIR = os.path.join(USER_HOME, ".cache", "devcon", "mise-conf.d")
 
 
 class MountVolume(TypedDict):
@@ -32,7 +35,6 @@ class MountVolume(TypedDict):
 
 class Service(StrEnum):
     vscode = "vscode"
-    zellij = "zellij"
     rex = "rex"
 
 
@@ -76,16 +78,30 @@ class CLIApp:
 
         mounts: tuple[MountVolume, ...] = (
             {"type": "volume", "src": "devcon-vscode", "dst": "/home/devuser/.vscode"},
-            {"type": "volume", "src": "devcon-vscode-server", "dst": "/home/devuser/.vscode-server"},
-            {"type": "volume", "src": "devcon-zellij", "dst": "/home/devuser/.local/share/zellij"},
-            {"type": "volume", "src": "devcon-zellij-config", "dst": "/home/devuser/.config/zellij"},
+            {
+                "type": "volume",
+                "src": "devcon-vscode-server",
+                "dst": "/home/devuser/.vscode-server",
+            },
             {"type": "volume", "src": "devcon-mise", "dst": "/home/devuser/.local/share/mise"},
-            {"type": "volume", "src": "devcon-mise-state", "dst": "/home/devuser/.local/state/mise"},
+            {
+                "type": "volume",
+                "src": "devcon-mise-state",
+                "dst": "/home/devuser/.local/state/mise",
+            },
             {"type": "volume", "src": "devcon-mise-config", "dst": "/home/devuser/.config/mise"},
             # {"type": "volume", "src": "devcon-dev", "dst": "/home/devuser/dev"},
             {"type": "volume", "src": "devcon-claude", "dst": "/home/devuser/.claude"},
-            {"type": "volume", "src": "devcon-opencode", "dst": "/home/devuser/.local/share/opencode"},
-            {"type": "volume", "src": "devcon-opencode-config", "dst": "/home/devuser/.config/opencode"},
+            {
+                "type": "volume",
+                "src": "devcon-opencode",
+                "dst": "/home/devuser/.local/share/opencode",
+            },
+            {
+                "type": "volume",
+                "src": "devcon-opencode-config",
+                "dst": "/home/devuser/.config/opencode",
+            },
             {"type": "volume", "src": "devcon-rex", "dst": "/home/devuser/.local/state/rex"},
             # VS Code's own server volume. In Dev Containers image mode VS Code installs
             # its server there and symlinks it from ~/.vscode-server/bin (a shared
@@ -106,6 +122,11 @@ class CLIApp:
         )
         subprocess.run(check_cmd, check=True)
         auto_expose_ports = ("3000", "8000")
+        # Share only tools.toml with the container. Apple `container` can't mount a
+        # single file, and the host's file may be a symlink into a dotfiles repo, so
+        # mount a directory holding a fresh copy.
+        os.makedirs(MISE_CONF_STAGING_DIR, exist_ok=True)
+        shutil.copyfile(MISE_TOOLS_FILE, os.path.join(MISE_CONF_STAGING_DIR, "tools.toml"))
         run_cmd = (
             self.container_cmd,
             "run",
@@ -115,10 +136,9 @@ class CLIApp:
             # "--restart=unless-stopped",
             "--publish=127.0.0.1:1337:1337",
             "--publish=127.0.0.1:7297:7297",
-            "--publish=127.0.0.1:8082:8082",
             *(f"--publish=127.0.0.1:{x}:{x}" for x in auto_expose_ports),
             *(f"--mount=type={x['type']},src={x['src']},dst={x['dst']}" for x in mounts),
-            f"--mount=type=bind,src={USER_HOME}/.config/mise/conf.d,dst=/home/devuser/.config/mise/conf.d,readonly",
+            f"--mount=type=bind,src={MISE_CONF_STAGING_DIR},dst=/home/devuser/.config/mise/conf.d,readonly",
             f"--mount=type=bind,src={USER_HOME}/dev,dst=/home/devuser/dev",
             *(() if not devcon_services else (f"--env=DEVCON_SERVICES={devcon_services}",)),
             "--memory=4G",
