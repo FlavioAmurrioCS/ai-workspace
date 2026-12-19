@@ -98,6 +98,12 @@ directory is missing, Docker creates it owned by root.
 Without it, `zellij web` starts but never serves. The image pre-creates it
 (and the `devcon-zellij-config` volume inherits it).
 
+**Rex state can't be shared.** Rex tells machines apart by `/etc/machine-id`,
+which the image doesn't have. A second server on the same volume fails with
+`server endpoint is already in use`. `devcon-rex` is mounted by compose and
+`devcon.py` but left out of the image label. Sessions come back after the
+container is recreated (tested, also after `docker kill`).
+
 **zellij behind socat.** zellij web only serves plain HTTP on 127.0.0.1;
 socat forwards 0.0.0.0:8082 → 127.0.0.1:8083 inside the container.
 

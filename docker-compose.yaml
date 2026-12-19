@@ -53,11 +53,13 @@ services:
       context: images/wolfi
     restart: unless-stopped
     # environment:
-    #   DEVCON_SERVICES: "vscode zellij"
+    #   DEVCON_SERVICES: "vscode zellij rex"
     ports:
       - 127.0.0.1:1337:1337
+      - 127.0.0.1:7297:7297
       - 127.0.0.1:8082:8082
-    # Same volumes as the image's devcontainer.metadata label (images/wolfi/Dockerfile).
+    # Same volumes as the image's devcontainer.metadata label
+    # (images/wolfi/Dockerfile), plus devcon-rex and vscode.
     volumes:
       - devcon-vscode:/home/devuser/.vscode
       - devcon-vscode-server:/home/devuser/.vscode-server
@@ -72,6 +74,8 @@ services:
       - devcon-claude:/home/devuser/.claude
       - devcon-opencode:/home/devuser/.local/share/opencode
       - devcon-opencode-config:/home/devuser/.config/opencode
+      # Rex sessions. Not in the label: only one running Rex server can use it.
+      - devcon-rex:/home/devuser/.local/state/rex
       # VS Code's own server volume: the shared ~/.vscode-server/bin holds
       # symlinks into it (from Dev Containers image mode), needed to attach.
       - vscode:/vscode
@@ -91,4 +95,5 @@ volumes:
   devcon-claude: { name: devcon-claude }
   devcon-opencode: { name: devcon-opencode }
   devcon-opencode-config: { name: devcon-opencode-config }
+  devcon-rex: { name: devcon-rex }
   vscode: { name: vscode }

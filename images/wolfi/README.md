@@ -28,6 +28,7 @@ needs network and takes a little longer. Later starts are instant.
 | Long sessions | inside the container: `zellij attach -c main` (creates `main` if missing). Detach with `Ctrl-o d`. Sessions survive disconnects until the container stops |
 | Browser VS Code | <http://127.0.0.1:1337> (needs the `vscode` service) |
 | Browser terminal | <http://127.0.0.1:8082> (needs the `zellij` service) |
+| Rex | **Add Remote Host…** → `http://127.0.0.1:7297`, or `rex -S http://127.0.0.1:7297 ls` (needs the `rex` service) |
 
 **zellij web login:** create a token once and keep it. It's stored in the
 `devcon-zellij` volume.
@@ -63,9 +64,9 @@ mise VS Code extension. Any project can use it with just:
 - No ports are published. VS Code forwards them when needed. Add
   `"containerEnv": {"DEVCON_SERVICES": "..."}` to start services there.
 - VS Code skips auto-forwarding ports 10000 and up (its own server processes
-  use random high ports) and labels 1337 and 8082. To forward high ports in a
-  project, set `"portsAttributes": {"10000-65535": {"onAutoForward":
-  "notify"}}` in its `devcontainer.json`.
+  use random high ports) and labels 1337, 7297 and 8082. To forward high
+  ports in a project, set `"portsAttributes": {"10000-65535":
+  {"onAutoForward": "notify"}}` in its `devcontainer.json`.
 - Build the image first (`docker compose build wolfi`); Dev Containers doesn't
   build it.
 - Don't mix `docker compose up` and VS Code **Reopen in Container** on *this*
@@ -81,15 +82,17 @@ starts unless asked:
 |---|---|---|
 | `vscode` | `code serve-web` (vscode-cli installed on first start) | 1337 |
 | `zellij` | `zellij web` on 127.0.0.1:8083 + `socat` proxy | 8082 |
+| `rex` | `rex server run` ([Rex](https://www.superlogical.com/rex/docs) terminal server) | 7297 |
 
 ```sh
 # At container start: list groups in DEVCON_SERVICES (compose `environment:`,
-# or `docker run -e DEVCON_SERVICES="vscode zellij"`). Currently commented out
+# or `docker run -e DEVCON_SERVICES="vscode rex"`). Currently commented out
 # in docker-compose.yaml, so compose starts nothing.
 
 # Any time, inside the container:
 pitchfork start --group vscode
 pitchfork start --group zellij
+pitchfork start --group rex
 pitchfork stop vscode
 pitchfork list
 pitchfork logs vscode
@@ -123,6 +126,7 @@ The host's own `~/.config/mise/config.toml` stays host-only (not mounted).
   read-only dirs like `/etc`).
 - **Update `latest` tools:** `mise up` in the container, or restart.
 - **Bump an image tool:** edit `files/etc/mise/config.toml`, rebuild.
+- **Bump Rex:** edit the `REX_*` build args in the `Dockerfile`, rebuild.
 - **vscode-cli** is pinned in the `vscode` daemon's `run` line, not in any
   config.
 - **`mise prune`** removes versions no config mentions. Project configs count
@@ -148,6 +152,7 @@ The host's own `~/.config/mise/config.toml` stays host-only (not mounted).
 | `~/.vscode` | `devcon-vscode` volume | browser VS Code server (~640 MB re-download) |
 | `~/.vscode-server` | `devcon-vscode-server` volume | desktop VS Code (Dev Containers) server and extensions |
 | `~/.local/share/zellij` | `devcon-zellij` volume | zellij web tokens |
+| `~/.local/state/rex` | `devcon-rex` volume (compose and `devcon.py` only) | Rex sessions and history |
 | `~/.config/mise` | `devcon-mise-config` volume | container-only tool additions |
 | `~/.config/mise/conf.d` | host `~/.config/mise/conf.d` (read-only bind) | nothing: it lives on the host. **Must exist on the host**, or Dev Containers can't start the container |
 | `~/.config/opencode` | `devcon-opencode-config` volume | opencode config, plugins |
@@ -200,6 +205,8 @@ docker compose exec -it wolfi opencode auth login
 - Ports are published on `127.0.0.1` only. Keep it that way:
   browser VS Code runs with `--without-connection-token` (anyone who reaches
   port 1337 gets an editor and a shell as devuser).
+- The Rex server runs with `--allow-anonymous`: anyone who reaches port 7297
+  gets a shell as devuser.
 - zellij web refuses plain HTTP on anything but localhost; the socat proxy works
   around that *inside* the container only.
 - Before running this on a shared or remote host, see "Remote access" in the

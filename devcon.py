@@ -33,6 +33,7 @@ class MountVolume(TypedDict):
 class Service(StrEnum):
     vscode = "vscode"
     zellij = "zellij"
+    rex = "rex"
 
 
 @dataclass
@@ -85,6 +86,7 @@ class CLIApp:
             {"type": "volume", "src": "devcon-claude", "dst": "/home/devuser/.claude"},
             {"type": "volume", "src": "devcon-opencode", "dst": "/home/devuser/.local/share/opencode"},
             {"type": "volume", "src": "devcon-opencode-config", "dst": "/home/devuser/.config/opencode"},
+            {"type": "volume", "src": "devcon-rex", "dst": "/home/devuser/.local/state/rex"},
             # VS Code's own server volume. In Dev Containers image mode VS Code installs
             # its server there and symlinks it from ~/.vscode-server/bin (a shared
             # volume), so it must be mounted here too or those symlinks dangle and
@@ -112,6 +114,7 @@ class CLIApp:
             f"--name={self.container_name}",
             # "--restart=unless-stopped",
             "--publish=127.0.0.1:1337:1337",
+            "--publish=127.0.0.1:7297:7297",
             "--publish=127.0.0.1:8082:8082",
             *(f"--publish=127.0.0.1:{x}:{x}" for x in auto_expose_ports),
             *(f"--mount=type={x['type']},src={x['src']},dst={x['dst']}" for x in mounts),

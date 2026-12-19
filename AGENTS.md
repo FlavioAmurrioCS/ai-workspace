@@ -61,13 +61,14 @@ These pieces depend on each other across files:
   in `$DEVCON_SERVICES`. Keep its signal handling intact: `docker stop` must
   exit 0 even mid-startup.
 - **Services** are pitchfork groups in `files/etc/pitchfork/config.toml`
-  (`vscode`, `zellij`). They start only when listed in `$DEVCON_SERVICES` or
-  started by hand (`pitchfork start --group vscode`).
+  (`vscode`, `zellij`, `rex`). They start only when listed in
+  `$DEVCON_SERVICES` or started by hand (`pitchfork start --group vscode`).
 - **Volumes are defined twice and must stay in sync:** the
   `devcontainer.metadata` label in `images/wolfi/Dockerfile` (used by Dev
   Containers in any project) and `docker-compose.yaml`. Both use the fixed
   names `devcon-*`. New mount points also need a `mkdir` in the Dockerfile's
-  mount-point step, or Docker creates them owned by root.
+  mount-point step, or Docker creates them owned by root. `devcon-rex` is
+  deliberately missing from the label: only one running Rex server can use it.
 - Compose and the label hardcode `/home/devuser` (the label splices in
   `DEVENV_USERNAME` with `'"${DEVCON_HOME}"'` quoting).
 
