@@ -1,0 +1,24 @@
+#:schema https://pitchfork.jdx.dev/schema.json
+
+# Nothing starts at boot by default: `devcon-start` starts the groups listed in
+# $DEVCON_SERVICES (e.g. "vscode rex"). Start more any time with
+# `pitchfork start --group <name>`.
+
+[groups.vscode]
+daemons = ["vscode"]
+
+[groups.rex]
+daemons = ["rex"]
+
+# vscode-cli is installed on first start (into the mise volume), not in the image.
+[daemons.vscode]
+run = "mise exec vscode-cli@1.140.0 -- code serve-web --accept-server-license-terms --without-connection-token --host 0.0.0.0 --port 1337"
+ready_port = 1337
+retry = true
+
+# --allow-anonymous: anyone who reaches the port gets a shell as devuser, so
+# publish it on the host's 127.0.0.1 only. Rex has no login for plain HTTP.
+[daemons.rex]
+run = "cd; rex server run --extra-listen http://0.0.0.0:7297 --allow-anonymous"
+ready_port = 7297
+retry = true

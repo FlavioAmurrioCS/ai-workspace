@@ -1,0 +1,6 @@
+#:schema https://pitchfork.jdx.dev/schema.json
+
+[daemons.vscode]
+run = "code serve-web --accept-server-license-terms --without-connection-token --host 0.0.0.0 --port 1337"
+boot_start = true
+retry = true

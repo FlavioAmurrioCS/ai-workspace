@@ -1,0 +1,37 @@
+# Every rule, like ruff.toml, minus the ones that don't fit shell startup files.
+
+[lint]
+select = [
+  "ALL",
+]
+ignore = [
+  # Google shell style: file header, function doc blocks, TODO owners, a
+  # 100-line cap and a closing call to main().
+  "S080",
+  "S081",
+  "S082",
+  "S083",
+  "S084",
+  "S085",
+  # Want `local` or `readonly` for function and global writes. POSIX sh has
+  # no `local`, and sourced files set globals on purpose.
+  "C158",
+  "C159",
+  # Reports `. "${HOME}/..."` as relative to the current directory.
+  "C160",
+]
+# Submodules. `shuck check` still walks into them (excludes are CLI-only:
+# --extend-exclude), but doesn't report anything.
+# setup.sh: POSIX sh on purpose, and S078 only allows bash.
+per-file-ignores = { "external/**" = ["ALL"], "images/debian/setup.sh" = ["S078"] }
+
+# The same style as shfmt (see .editorconfig), which formats this repo.
+# Don't format with shuck yet. In 0.2.7, switch-case-indent also splits each
+# one-line case branch over three lines, which shfmt -ci doesn't:
+# https://github.com/ewhauser/shuck/issues/1360
+# And a multi-line $(...) holding '"' inside "${x:-"..."}" gets a stray } after
+# it: https://github.com/ewhauser/shuck/issues/1359
+[format]
+indent-style = "space"
+indent-width = 4
+switch-case-indent = true

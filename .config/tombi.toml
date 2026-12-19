@@ -1,0 +1,11 @@
+#:schema https://www.schemastore.org/tombi.json
+
+[files]
+# Lockfiles, and third-party repos (git submodules).
+exclude = ["uv.lock", "**/mise.lock", "external/**"]
+
+[lint.rules]
+tables-out-of-order = "off"
+
+[schema]
+strict = false

@@ -1,0 +1,13 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+
+[settings]
+idiomatic_version_file_enable_tools = ["python"]
+# `mise lock` writes entries for these platforms only, plus the current one.
+lockfile_platforms = ["macos-arm64", "linux-arm64", "linux-x64"]
+
+[tools]
+devcontainer-cli = "0.93.0"
+docker-cli = "29.10.2"
+go = "1.27.5"
+node = "26.15.1"
+uv = "0.14.0"
