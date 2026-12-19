@@ -1,6 +1,5 @@
 # yaml-language-server: $schema=https://www.schemastore.org/pre-commit-config.json
 ---
-exclude: ^styles/(Google|write-good|proselint|ai-tells|ai-tells-commits)/
 repos:
   - repo: https://github.com/FlavioAmurrioCS/system-hooks
     rev: v2026.09.29 # Run `pre-commit autoupdate` to get the latest

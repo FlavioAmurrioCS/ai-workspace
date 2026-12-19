@@ -183,3 +183,9 @@ requirements.txt
 .rumdl_cache
 Pipfile.lock
 Pipfile
+
+# Vale packages (`vale sync` downloads them), except the project vocabulary
+/styles/*
+!/styles/config/
+/styles/config/*
+!/styles/config/vocabularies/

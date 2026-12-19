@@ -20,8 +20,9 @@ from Dev Containers in any project. User-facing docs are in
 - `external/`: shallow git submodules used as **read-only reference docs**
   (`vscode-docs`, `devcontainers-spec`, `mise`). Don't edit them. A page at
   `code.visualstudio.com/<path>` is `external/vscode-docs/<path>.md`.
-- `styles/`: vendored Vale packages. Only
-  `styles/config/vocabularies/Project/accept.txt` is project-owned.
+- `styles/`: downloaded Vale packages (`vale sync`), ignored by Git. Only the
+  project vocabulary, `styles/config/vocabularies/Project/accept.txt`, is
+  tracked.
 - `.config/`: tool configuration (see conventions below).
 - `devcon.py`: unfinished `uv run --script` CLI aimed at the Debian image and
   Apple's `container` tool.
@@ -32,6 +33,7 @@ from Dev Containers in any project. User-facing docs are in
 docker compose build wolfi              # build devcon:latest
 docker compose up -d wolfi              # start the long-running container
 docker compose exec wolfi bash -l       # shell in it
+vale sync                               # download styles (once per clone)
 pre-commit run --all-files              # all linters/formatters
 pre-commit run <hook-id> --all-files    # one hook, such as vale or hadolint
 docker build -f images/debian/debian.Dockerfile images/debian   # Debian image

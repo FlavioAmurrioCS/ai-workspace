@@ -1,7 +1,7 @@
 #:schema https://www.schemastore.org/ryl.json
 # .ryl.toml, tuned for Prettier
 
-# Third-party content (submodules, vendored Vale styles).
+# Third-party content (submodules, downloaded Vale styles).
 ignore = ["external/", "styles/"]
 
 [rules]
